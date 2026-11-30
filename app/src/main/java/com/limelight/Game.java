@@ -290,6 +290,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     public GameMenuCallbacks gameMenuCallbacks;
 
+    // XR Buddy: an app embedding Artemis can supply its own in-stream menu.
+    public static java.util.function.Function<Game, GameMenuCallbacks> menuFactory;
+
+    // XR Buddy: the latest performance overlay text, for a custom menu to show.
+    public volatile String lastPerfText;
+
     public boolean isInputOnly = true;
     public boolean allowChangeMouseMode = true;
     private boolean onExternelDisplay = false;
@@ -804,7 +810,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // The connection will be started when the surface gets created
         streamView.getHolder().addCallback(this);
 
-        gameMenuCallbacks = new GameMenu(this);
+        gameMenuCallbacks = menuFactory != null ? menuFactory.apply(this) : new GameMenu(this);
 
         floatingMenuButton = findViewById(R.id.floatingMenuButton);
         updateFloatingButtonVisibility(prefConfig.enableBackMenu && prefConfig.enableFloatingButton);
@@ -3829,6 +3835,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void onPerfUpdate(final String text) {
+        lastPerfText = text;
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
@@ -4116,6 +4123,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         finish();
     }
 
+    // XR Buddy: quit the app on the host without asking (the custom menu confirms itself).
+    public void quitNow() {
+        quitOnStop = true;
+        finish();
+    }
+
     public void quit() {
         Context context;
         if (isOnExternalDisplay() && ExternalDisplayControlActivity.instance != null) {
@@ -4141,7 +4154,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void showGameMenu(GameInputDevice device) {
-        if(isOnExternalDisplay()) {
+        // XR Buddy: a custom menu shows on the stream's own display, wherever that is.
+        if(isOnExternalDisplay() && menuFactory == null) {
             ExternalDisplayControlActivity.toggleGameMenu();
         } else {
             if (gameMenuCallbacks != null) {
